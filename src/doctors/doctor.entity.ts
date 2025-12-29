@@ -1,14 +1,13 @@
-import { Entity ,PrimaryGeneratedColumn,Column,CreateDateColumn,OneToOne,JoinColumn } from "typeorm";
+import { Entity ,PrimaryGeneratedColumn,Column,CreateDateColumn,OneToOne,JoinColumn,OneToMany } from "typeorm";
 import { User } from "src/users/user.entity";
-// src/doctors/entities/doctor-profile.entity.ts
+import { Specialization } from "./specialization.entity";
 @Entity('doctor_profiles')
 export class DoctorProfile {
   @PrimaryGeneratedColumn('uuid')
   id: string;
 
-  @Column()
-  specialization: string;
-
+  @OneToMany(() => Specialization, (spec) => spec.doctorProfile, { cascade: true })
+  specializations: Specialization[];
   @Column()
   experienceYears: number;
 
