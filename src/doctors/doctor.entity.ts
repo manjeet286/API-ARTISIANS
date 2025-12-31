@@ -1,6 +1,8 @@
 import { Entity ,PrimaryGeneratedColumn,Column,CreateDateColumn,OneToOne,JoinColumn,OneToMany } from "typeorm";
 import { User } from "src/users/user.entity";
 import { Specialization } from "./specialization.entity";
+import { DoctorRecurringAvailability } from "./doctor.recurring.entity";
+import { DoctorCustomAvailability } from "./doctor_custom_availability.entity";
 @Entity('doctor_profiles')
 export class DoctorProfile {
   @PrimaryGeneratedColumn('uuid')
@@ -20,4 +22,17 @@ export class DoctorProfile {
   @OneToOne(() => User, (user) => user.doctorProfile)
   @JoinColumn()
   user: User;
+  @OneToMany(
+  () => DoctorRecurringAvailability,
+  (ra) => ra.doctorProfile,
+  { cascade: true },
+)
+recurringAvailability: DoctorRecurringAvailability[];
+
+@OneToMany(
+  () => DoctorCustomAvailability,
+  (ca) => ca.doctorProfile,
+  { cascade: true },
+)
+customAvailability: DoctorCustomAvailability[];
 }

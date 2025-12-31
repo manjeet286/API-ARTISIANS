@@ -4,10 +4,20 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { DoctorsController } from './doctor.controller';
 import { DoctorsService } from './doctor.service';
 import { DoctorProfile } from './doctor.entity';
-import { User } from 'src/users/user.entity';
+import { User, UserRole } from 'src/users/user.entity';
 import { Specialization } from './specialization.entity';
+import { DoctorCustomAvailability } from './doctor_custom_availability.entity';
+import { DoctorRecurringAvailability } from './doctor.recurring.entity';
 @Module({
-  imports: [TypeOrmModule.forFeature([DoctorProfile, User, Specialization])],
+  imports: [
+    TypeOrmModule.forFeature([
+      DoctorProfile,
+      DoctorRecurringAvailability,
+      DoctorCustomAvailability,
+      User,
+      Specialization
+    ]),
+  ],
   controllers: [DoctorsController],
   providers: [DoctorsService],
 })

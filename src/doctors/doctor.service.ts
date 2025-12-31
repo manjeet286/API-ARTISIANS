@@ -6,6 +6,12 @@ import { DoctorProfile } from './doctor.entity';
 import { User } from 'src/users/user.entity';
 import { CreateDoctorProfileDto } from './dto/create-doctor-profile.dto';
 import { Specialization } from './specialization.entity';
+import { CreateCustomAvailabilityDto } from './dto/create-custom-availability.dto';
+import { CreateRecurringAvailabilityDto } from './dto/create-recurring-availability.dto';
+import { DoctorCustomAvailability } from './doctor_custom_availability.entity';
+import { DoctorRecurringAvailability } from './doctor.recurring.entity';
+import { SchedulingType } from './doctor.recurring.entity';
+
 @Injectable()
 export class DoctorsService {
   constructor(
@@ -13,6 +19,11 @@ export class DoctorsService {
     private profileRepo: Repository<DoctorProfile>,
     @InjectRepository(User)
     private userRepo: Repository<User>,
+    @InjectRepository(DoctorRecurringAvailability)
+private recurringRepo: Repository<DoctorRecurringAvailability>,
+
+@InjectRepository(DoctorCustomAvailability)
+private customRepo: Repository<DoctorCustomAvailability>,
   ) {}
 
 
@@ -49,4 +60,179 @@ async createProfile(userId: string, dto: CreateDoctorProfileDto) {
     profile.consultationHours = hours;
     return await this.profileRepo.save(profile);
   }
+  async addRecurringAvailability(
+  userId: string,
+  dto: CreateRecurringAvailabilityDto,
+) {
+  const profile = await this.profileRepo.findOne({
+    where: { user: { id: userId } },
+  });
+
+  if (!profile) {
+    throw new NotFoundException('Doctor profile not found');
+  }
+
+  const availability = this.recurringRepo.create({
+    ...dto,
+    doctorProfile: profile,
+  });
+
+  return this.recurringRepo.save(availability);
+}
+async addCustomAvailability(
+  userId: string,
+  dto: CreateCustomAvailabilityDto,
+) {
+  const profile = await this.profileRepo.findOne({
+    where: { user: { id: userId } },
+  });
+
+  if (!profile) {
+    throw new NotFoundException('Doctor profile not found');
+  }
+
+  const availability = this.customRepo.create({
+    ...dto,
+    doctorProfile: profile,
+  });
+
+  return this.customRepo.save(availability);
+}
+async getAvailabilityForDate(userId: string, date: string) {
+    const profile = await this.profileRepo.findOne({
+      where: { user: { id: userId } },
+      relations: ['recurringAvailability', 'customAvailability'],
+    });
+
+    if (!profile) throw new NotFoundException('Doctor profile not found');
+
+    let selectedAvailability: any[] = [];
+    let source = 'recurring';
+
+    // 1. IMPROVED CUSTOM CHECK: Ensure string comparison is clean
+    const custom = profile.customAvailability.find(
+      (c) => c.date.toString() === date.toString()
+    );
+
+    if (custom) {
+      source = 'custom';
+      selectedAvailability = [custom]; // Use ONLY the custom rule
+    } else {
+      const weekday = new Date(date).toLocaleDateString('en-US', { weekday: 'long' }).toLowerCase();
+      
+      // 2. IMPROVED RECURRING CHECK: 
+      // If you have multiple rules for Monday, this picks only the LAST one added
+      const recurringRules = profile.recurringAvailability.filter((r) => r.day === weekday);
+      if (recurringRules.length > 0) {
+        selectedAvailability = [recurringRules[recurringRules.length - 1]];
+      }
+    }
+
+    if (selectedAvailability.length === 0) {
+      return { date, source: 'none', totalSlots: 0, slots: [] };
+    }
+
+    const slots = selectedAvailability.flatMap(avail => this.generateSlots(avail));
+
+    return {
+      date,
+      source,
+      schedulingType: selectedAvailability[0].schedulingType,
+      totalSlots: slots.length,
+      slots,
+    };
+}
+
+ // src/doctors/doctors.service.ts
+private generateSlots(avail: any) {
+  const slots: any[] = [];
+  const startMinutes = this.parseTimeToMinutes(avail.startTime);
+  const endMinutes = this.parseTimeToMinutes(avail.endTime);
+  const duration = avail.slotDurationMinutes;
+
+  // ✅ STREAM: Return as a single fixed block (No Capacity/No Intervals)
+  if (avail.schedulingType === SchedulingType.STREAM) {
+    slots.push({
+      startTime: avail.startTime,
+      endTime: avail.endTime,
+      type: 'FIXED_CONSULTATION_WINDOW'
+    });
+  } 
+  // ✅ WAVE: Divide into small intervals (e.g., 10:00-10:15) with Capacity
+  else if (avail.schedulingType === SchedulingType.WAVE) {
+    let currentPointer = startMinutes;
+    while (currentPointer + duration <= endMinutes) {
+      slots.push({
+        startTime: this.minutesToTime(currentPointer),
+        endTime: this.minutesToTime(currentPointer + duration),
+        capacity: avail.capacityPerSlot,
+        type: 'WAVE_INTERVAL'
+      });
+      currentPointer += duration;
+    }
+  }
+  return slots;
+}
+
+// Helper: "09:00" -> 540
+private parseTimeToMinutes(time: string): number {
+  const [hours, minutes] = time.split(':').map(Number);
+  return hours * 60 + minutes;
+}
+
+// Helper: 540 -> "09:00"
+private minutesToTime(minutes: number): string {
+  const h = Math.floor(minutes / 60).toString().padStart(2, '0');
+  const m = (minutes % 60).toString().padStart(2, '0');
+  return `${h}:${m}`;
+}
+
+// src/doctors/doctors.service.ts
+
+async searchDoctors(query: { id?: string; specialization?: string; name?: string }) {
+  const qb = this.profileRepo.createQueryBuilder('profile')
+    .leftJoinAndSelect('profile.user', 'user')
+    .leftJoinAndSelect('profile.specializations', 'specializations');
+
+  // Filter by Doctor ID
+  if (query.id) {
+    qb.andWhere('profile.id = :id', { id: query.id });
+  }
+
+  // Filter by Specialization Name (Partial match)
+  if (query.specialization) {
+    qb.andWhere('specializations.name ILIKE :spec', { spec: `%${query.specialization}%` });
+  }
+
+  // Filter by Doctor Name (from User table)
+  if (query.name) {
+    qb.andWhere('user.name ILIKE :name', { name: `%${query.name}%` });
+  }
+
+  const results = await qb.getMany();
+  
+  if (results.length === 0) {
+    throw new NotFoundException('No doctors found matching your criteria');
+  }
+
+  return results;
+}
+// src/doctors/doctors.service.ts
+
+async removeCustomAvailability(userId: string, availabilityId: string) {
+  // Find the availability and ensure it belongs to the doctor making the request
+  const availability = await this.customRepo.findOne({
+    where: { 
+      id: availabilityId, 
+      doctorProfile: { user: { id: userId } } 
+    },
+  });
+
+  if (!availability) {
+    throw new NotFoundException('Custom availability record not found or unauthorized');
+  }
+
+  await this.customRepo.remove(availability);
+  return { message: 'Custom override removed. Falling back to recurring schedule.' };
+}
 }
