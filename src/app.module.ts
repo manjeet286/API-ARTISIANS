@@ -7,6 +7,7 @@ import { AuthModule } from './auth/auth.module';
 import { MailModule } from './mail/mail.module';
 import { DoctorsModule } from './doctors/doctor.module';
 import { PatientsModule } from './patient/patient.module';
+import { AppointmentsModule } from './appointments/appointments.module';
 @Module({
   imports: [
      ConfigModule.forRoot({isGlobal:true}),
@@ -26,7 +27,9 @@ import { PatientsModule } from './patient/patient.module';
      AuthModule ,
      MailModule,
      DoctorsModule,
-     PatientsModule
+     PatientsModule,
+     AppointmentsModule
+     
 
 
 

@@ -1,4 +1,4 @@
-// src/doctors/doctors.service.ts
+
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
@@ -11,7 +11,7 @@ import { CreateRecurringAvailabilityDto } from './dto/create-recurring-availabil
 import { DoctorCustomAvailability } from './doctor_custom_availability.entity';
 import { DoctorRecurringAvailability } from './doctor.recurring.entity';
 import { SchedulingType } from './doctor.recurring.entity';
-
+import { UpdateCustomAvailabilityDto } from './dto/update-custom-availability.dto';
 @Injectable()
 export class DoctorsService {
   constructor(
@@ -234,5 +234,27 @@ async removeCustomAvailability(userId: string, availabilityId: string) {
 
   await this.customRepo.remove(availability);
   return { message: 'Custom override removed. Falling back to recurring schedule.' };
+}
+async updateCustomAvailability(
+  userId: string, 
+  availabilityId: string, 
+  dto: UpdateCustomAvailabilityDto
+) {
+  // Find the record and ensure it belongs to the logged-in doctor
+  const availability = await this.customRepo.findOne({
+    where: { 
+      id: availabilityId, 
+      doctorProfile: { user: { id: userId } } 
+    },
+  });
+
+  if (!availability) {
+    throw new NotFoundException('Custom availability record not found or unauthorized');
+  }
+
+  // Merge the new changes into the existing record
+  Object.assign(availability, dto);
+
+  return await this.customRepo.save(availability);
 }
 }

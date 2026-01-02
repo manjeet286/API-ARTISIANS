@@ -6,6 +6,7 @@ import { CreateDoctorProfileDto } from './dto/create-doctor-profile.dto';
 import { UserRole } from 'src/users/user.entity';
 import { CreateCustomAvailabilityDto } from './dto/create-custom-availability.dto';
 import { CreateRecurringAvailabilityDto } from './dto/create-recurring-availability.dto';
+import { UpdateCustomAvailabilityDto } from './dto/update-custom-availability.dto';
 @Controller('api/v1/doctors')
 export class DoctorsController {
   constructor(private readonly doctorsService: DoctorsService) {}
@@ -82,5 +83,17 @@ async deleteCustom(
     throw new ForbiddenException('Only doctors can manage availability');
   }
   return this.doctorsService.removeCustomAvailability(req.user.userId, id);
+}
+@Patch('availability/custom/:id')
+@UseGuards(AuthGuard('jwt'))
+async updateCustom(
+  @Req() req,
+  @Param('id') id: string,
+  @Body() dto: UpdateCustomAvailabilityDto
+) {
+  if (req.user.role !== UserRole.DOCTOR) {
+    throw new ForbiddenException('Only doctors can modify availability');
+  }
+  return this.doctorsService.updateCustomAvailability(req.user.userId, id, dto);
 }
 }

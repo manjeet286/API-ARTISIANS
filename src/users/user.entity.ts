@@ -1,7 +1,7 @@
 import { DoctorProfile } from "src/doctors/doctor.entity";
 import { PatientProfile } from "src/patient/patient.entity";
-import { OneToOne, Entity, PrimaryGeneratedColumn, Column, CreateDateColumn } from "typeorm";
-
+import { OneToOne, Entity, PrimaryGeneratedColumn, Column, CreateDateColumn,OneToMany } from "typeorm";
+import { Appointment } from "src/appointments/appointment.entity";
 export enum UserRole{
 
      DOCTOR='doctor',
@@ -23,7 +23,7 @@ export class User {
 
   @Column()
   password: string;
-    @Column({nullable:true}) // Add this column
+    @Column({nullable:true}) 
   name: string;
 
   @Column({
@@ -49,5 +49,7 @@ export class User {
 
   @CreateDateColumn() // Use the decorator to automate the date
   createdAt: Date;
+  @OneToMany(() => Appointment, (appointment) => appointment.patient)
+  patientAppointments: Appointment[];
  
 }

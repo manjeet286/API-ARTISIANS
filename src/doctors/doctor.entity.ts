@@ -3,6 +3,7 @@ import { User } from "src/users/user.entity";
 import { Specialization } from "./specialization.entity";
 import { DoctorRecurringAvailability } from "./doctor.recurring.entity";
 import { DoctorCustomAvailability } from "./doctor_custom_availability.entity";
+import { Appointment } from "src/appointments/appointment.entity";
 @Entity('doctor_profiles')
 export class DoctorProfile {
   @PrimaryGeneratedColumn('uuid')
@@ -35,4 +36,6 @@ recurringAvailability: DoctorRecurringAvailability[];
   { cascade: true },
 )
 customAvailability: DoctorCustomAvailability[];
+@OneToMany(() => Appointment, (appointment) => appointment.doctor)
+  appointments: Appointment[];
 }

@@ -8,6 +8,7 @@ import { User, UserRole } from 'src/users/user.entity';
 import { Specialization } from './specialization.entity';
 import { DoctorCustomAvailability } from './doctor_custom_availability.entity';
 import { DoctorRecurringAvailability } from './doctor.recurring.entity';
+import { Appointment } from 'src/appointments/appointment.entity';
 @Module({
   imports: [
     TypeOrmModule.forFeature([
@@ -15,7 +16,8 @@ import { DoctorRecurringAvailability } from './doctor.recurring.entity';
       DoctorRecurringAvailability,
       DoctorCustomAvailability,
       User,
-      Specialization
+      Specialization,
+      Appointment
     ]),
   ],
   controllers: [DoctorsController],
