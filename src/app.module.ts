@@ -21,6 +21,8 @@ import { AppointmentsModule } from './appointments/appointments.module';
       autoLoadEntities: true,
       synchronize: true,
       logging:true ,
+      // Only use SSL if we are NOT on localhost
+  ssl: process.env.DB_HOST === 'localhost' ? false : { rejectUnauthorized: false },
       
       ssl: process.env.DB_HOST === 'localhost' ? false : { rejectUnauthorized: false },
 
