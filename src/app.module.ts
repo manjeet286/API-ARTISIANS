@@ -12,20 +12,17 @@ import { AppointmentsModule } from './appointments/appointments.module';
   imports: [
      ConfigModule.forRoot({isGlobal:true}),
      TypeOrmModule.forRoot({
-        type:'postgres',
-        host:process.env.DB_HOST,
-        port:Number(process.env.DB_PORT),
-          username: process.env.DB_USERNAME,
-      password: process.env.DB_PASSWORD,
-      database: process.env.DB_NAME,
-      autoLoadEntities: true,
-      synchronize: true,
-      logging:true ,
-      // Only use SSL if we are NOT on localhost
-  ssl: process.env.DB_HOST === 'localhost' ? false : { rejectUnauthorized: false },
-      
-      ssl: process.env.DB_HOST === 'localhost' ? false : { rejectUnauthorized: false },
-
+      type: 'postgres',
+        host: process.env.DB_HOST,
+        port: Number(process.env.DB_PORT),
+        username: process.env.DB_USERNAME,
+        password: process.env.DB_PASSWORD,
+        database: process.env.DB_NAME,
+        autoLoadEntities: true,
+        synchronize: true,
+        logging: true,
+        // Ensure 'ssl' is only written once here
+        ssl: process.env.DB_HOST === 'localhost' ? false : { rejectUnauthorized: false },
      }),
      AuthModule ,
      MailModule,
