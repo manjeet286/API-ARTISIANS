@@ -22,6 +22,7 @@ import { AppointmentsModule } from './appointments/appointments.module';
       synchronize: true,
       logging:true ,
       
+      ssl: process.env.DB_HOST === 'localhost' ? false : { rejectUnauthorized: false },
 
      }),
      AuthModule ,
