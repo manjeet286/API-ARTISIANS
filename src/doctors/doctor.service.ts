@@ -1,5 +1,5 @@
 
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { Injectable, NotFoundException ,BadRequestException} from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { DoctorProfile } from './doctor.entity';
@@ -60,10 +60,19 @@ async createProfile(userId: string, dto: CreateDoctorProfileDto) {
     profile.consultationHours = hours;
     return await this.profileRepo.save(profile);
   }
+  private validateTimeRange(startTime: string, endTime: string) {
+    const start = this.parseTimeToMinutes(startTime);
+    const end = this.parseTimeToMinutes(endTime);
+    if (start >= end) {
+      throw new BadRequestException('End time must be after start time');
+    }
+  }
   async addRecurringAvailability(
   userId: string,
   dto: CreateRecurringAvailabilityDto,
+  
 ) {
+    this.validateTimeRange(dto.startTime, dto.endTime)
   const profile = await this.profileRepo.findOne({
     where: { user: { id: userId } },
   });
@@ -71,6 +80,17 @@ async createProfile(userId: string, dto: CreateDoctorProfileDto) {
   if (!profile) {
     throw new NotFoundException('Doctor profile not found');
   }
+  const existing = await this.recurringRepo.findOne({
+      where: { 
+        doctorProfile: { id: profile.id }, 
+        day: dto.day,
+        startTime: dto.startTime // Simplified duplicate check
+      }
+    });
+
+    if (existing) {
+      throw new BadRequestException(`Availability for ${dto.day} at ${dto.startTime} already exists.`);
+    }
 
   const availability = this.recurringRepo.create({
     ...dto,
@@ -90,6 +110,17 @@ async addCustomAvailability(
   if (!profile) {
     throw new NotFoundException('Doctor profile not found');
   }
+  const existing = await this.customRepo.findOne({
+      where: { 
+        doctorProfile: { id: profile.id }, 
+        date: dto.date,
+        startTime: dto.startTime 
+      }
+    });
+
+    if (existing) {
+      throw new BadRequestException(`Custom override for ${dto.date} at ${dto.startTime} already exists.`);
+    }
 
   const availability = this.customRepo.create({
     ...dto,
@@ -98,9 +129,11 @@ async addCustomAvailability(
 
   return this.customRepo.save(availability);
 }
-async getAvailabilityForDate(userId: string, date: string) {
-    const profile = await this.profileRepo.findOne({
-      where: { user: { id: userId } },
+async getAvailabilityForDate(profileId: string, date: string) {
+   const profile = await this.profileRepo.findOne({
+      // ✅ FIX 1: Use 'profileId' (the variable passed to the function)
+      // ✅ FIX 2: Search by 'id' directly to match your Postman Profile UUID
+      where: { id: profileId }, 
       relations: ['recurringAvailability', 'customAvailability'],
     });
 

@@ -22,5 +22,6 @@ import { Appointment } from 'src/appointments/appointment.entity';
   ],
   controllers: [DoctorsController],
   providers: [DoctorsService],
+  exports:[DoctorsService]
 })
 export class DoctorsModule {}
