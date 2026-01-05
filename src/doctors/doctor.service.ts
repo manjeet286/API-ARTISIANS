@@ -179,20 +179,29 @@ async getAvailabilityForDate(profileId: string, date: string) {
  // src/doctors/doctors.service.ts
 private generateSlots(avail: any) {
   const slots: any[] = [];
-  const startMinutes = this.parseTimeToMinutes(avail.startTime);
-  const endMinutes = this.parseTimeToMinutes(avail.endTime);
-  const duration = avail.slotDurationMinutes;
 
-  // ✅ STREAM: Return as a single fixed block (No Capacity/No Intervals)
+  // ✅ EDGE CASE 1: STREAM (Fixed Consultation Window)
+  // No need for duration or minute parsing here.
   if (avail.schedulingType === SchedulingType.STREAM) {
     slots.push({
       startTime: avail.startTime,
       endTime: avail.endTime,
+      capacity: avail.capacity, // Total window capacity
       type: 'FIXED_CONSULTATION_WINDOW'
     });
-  } 
-  // ✅ WAVE: Divide into small intervals (e.g., 10:00-10:15) with Capacity
-  else if (avail.schedulingType === SchedulingType.WAVE) {
+    return slots; // Exit early to prevent unnecessary calculations
+  }
+
+  // ✅ EDGE CASE 2: WAVE (Interval-based)
+  if (avail.schedulingType === SchedulingType.WAVE) {
+    // Move these inside so they only run if it's actually a WAVE
+    const startMinutes = this.parseTimeToMinutes(avail.startTime);
+    const endMinutes = this.parseTimeToMinutes(avail.endTime);
+    const duration = avail.slotDurationMinutes;
+
+    // Safety Check: If duration is missing/zero, return empty to avoid infinite loop
+    if (!duration || duration <= 0) return [];
+
     let currentPointer = startMinutes;
     while (currentPointer + duration <= endMinutes) {
       slots.push({
@@ -204,6 +213,7 @@ private generateSlots(avail: any) {
       currentPointer += duration;
     }
   }
+
   return slots;
 }
 

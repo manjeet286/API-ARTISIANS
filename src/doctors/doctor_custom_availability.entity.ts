@@ -33,10 +33,12 @@ export class DoctorCustomAvailability {
   })
   schedulingType: SchedulingType;
 
-  @Column()
+  @Column({nullable:true})
   slotDurationMinutes: number;
 
-  @Column()
+@Column({ nullable: true })
+capacity: number;
+@Column({ nullable: true }) // ✅ Add nullable: true
   capacityPerSlot: number;
 
   @ManyToOne(() => DoctorProfile, (d) => d.customAvailability, {

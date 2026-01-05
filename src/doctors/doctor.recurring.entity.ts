@@ -36,14 +36,16 @@ export class DoctorRecurringAvailability {
   })
   schedulingType: SchedulingType;
 
-  @Column()
-  slotDurationMinutes: number; // used for STREAM
+  @Column({nullable:true})
+  slotDurationMinutes: number;
 
-  @Column()
+  @Column({nullable:true})
   capacityPerSlot: number; // patients allowed
 
   @ManyToOne(() => DoctorProfile, (d) => d.recurringAvailability, {
     onDelete: 'CASCADE',
   })
   doctorProfile: DoctorProfile;
+  @Column({ nullable: true })
+capacity: number;
 }

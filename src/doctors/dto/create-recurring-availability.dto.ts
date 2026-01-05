@@ -1,4 +1,4 @@
-import { IsEnum, IsInt, IsString } from 'class-validator';
+import { IsEnum, IsInt, IsString,ValidateIf,IsNotEmpty } from 'class-validator';
 import { SchedulingType,WeekDay } from '../enums';
 
 export class CreateRecurringAvailabilityDto {
@@ -14,9 +14,21 @@ export class CreateRecurringAvailabilityDto {
   @IsEnum(SchedulingType)
   schedulingType: SchedulingType;
 
-  @IsInt()
-  slotDurationMinutes: number;
 
+@ValidateIf(o => o.schedulingType === SchedulingType.WAVE)
+@IsNotEmpty({ message: 'slotDurationMinutes is required for WAVE scheduling' })
+@IsInt()
+slotDurationMinutes?: number;
+
+
+ @ValidateIf(o => o.schedulingType === SchedulingType.WAVE)
+  @IsNotEmpty({ message: 'capacityPerSlot is required for WAVE scheduling' })
   @IsInt()
-  capacityPerSlot: number;
+  capacityPerSlot?: number;
+
+  // capacity is REQUIRED ONLY IF schedulingType is STREAM
+  @ValidateIf(o => o.schedulingType === SchedulingType.STREAM)
+  @IsNotEmpty({ message: 'capacity is required for STREAM scheduling' })
+  @IsInt()
+  capacity?: number;
 }

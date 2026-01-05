@@ -21,7 +21,42 @@ export class AppointmentsService {
     const slot = availability.slots.find((s) => s.startTime === dto.startTime);
     if (!slot) throw new BadRequestException('The selected slot is not available');
 
-    const bookedCount = await this.appointmentRepo.count({
+   
+     // 1. CHECK: Prevent duplicate appointments with the SAME doctor on the SAME day
+  const existingWithDoctor = await this.appointmentRepo.findOne({
+    where: {
+      patient: { id: patientUserId },
+      doctor: { id: dto.doctorProfileId },
+      appointmentDate: dto.date,
+      status: Not(AppointmentStatus.CANCELLED),
+    },
+  });
+
+  if (existingWithDoctor) {
+    throw new BadRequestException('You already have an appointment with this doctor on this date.');
+  }
+  const [hours] = dto.startTime.split(':').map(Number);
+  const isRequestedMorning = hours < 12;
+
+  // Fetch all active appointments for the patient on that specific day
+  const dailyAppointments = await this.appointmentRepo.find({
+    where: {
+      patient: { id: patientUserId },
+      appointmentDate: dto.date,
+      status: Not(AppointmentStatus.CANCELLED),
+    },
+  });
+
+  const sessionConflict = dailyAppointments.some((app) => {
+    const [appHours] = app.startTime.split(':').map(Number);
+    const isAppMorning = appHours < 12;
+    return isRequestedMorning === isAppMorning; // Conflict if both are morning or both are evening
+  });
+if (sessionConflict) {
+    const sessionName = isRequestedMorning ? 'Morning (Before 12 PM)' : 'Evening (After 12 PM)';
+    throw new BadRequestException(`You already have a booked appointment in the ${sessionName} session for this day.`);
+  }
+   const bookedCount = await this.appointmentRepo.count({
       where: {
         doctor: { id: dto.doctorProfileId },
         appointmentDate: dto.date,
