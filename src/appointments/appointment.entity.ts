@@ -1,8 +1,10 @@
-import { Entity, PrimaryGeneratedColumn, Column, OneToOne, JoinColumn,ManyToOne ,CreateDateColumn } from "typeorm";
+import { Entity, PrimaryGeneratedColumn, Column, OneToOne, JoinColumn,ManyToOne ,CreateDateColumn,OneToMany } from "typeorm";
 import { User } from "src/users/user.entity";
 import { DoctorProfile } from "src/doctors/doctor.entity";
-
+import { ElasticSlot } from "src/doctors/elastic-slot.entity";
+import { RescheduleHistory } from "./reschedule-history.entity";
 export enum AppointmentStatus {
+
   UPCOMING = 'upcoming',
   CONFIRMED = 'confirmed',
   CANCELLED = 'cancelled',
@@ -35,4 +37,9 @@ export class Appointment {
   // ✅ Relationship to Doctor
   @ManyToOne(() => DoctorProfile, (doctor) => doctor.appointments, { onDelete: 'CASCADE' })
   doctor: DoctorProfile;
+  @ManyToOne(() => ElasticSlot, (slot) => slot.appointments, { nullable: true })
+elasticSlot: ElasticSlot;
+
+@OneToMany(() => RescheduleHistory, (history) => history.appointment)
+rescheduleHistory: RescheduleHistory[];
 }
