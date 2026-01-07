@@ -4,7 +4,6 @@ import { Specialization } from "./specialization.entity";
 import { DoctorRecurringAvailability } from "./doctor.recurring.entity";
 import { DoctorCustomAvailability } from "./doctor_custom_availability.entity";
 import { Appointment } from "src/appointments/appointment.entity";
-import { ElasticSlot } from "./elastic-slot.entity";
 @Entity('doctor_profiles')
 export class DoctorProfile {
   @PrimaryGeneratedColumn('uuid')
@@ -39,7 +38,4 @@ recurringAvailability: DoctorRecurringAvailability[];
 customAvailability: DoctorCustomAvailability[];
 @OneToMany(() => Appointment, (appointment) => appointment.doctor)
   appointments: Appointment[];
-  // Add this to your DoctorProfile class
-@OneToMany(() => ElasticSlot, (slot) => slot.doctor)
-elasticSlots: ElasticSlot[];
 }
