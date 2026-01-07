@@ -14,6 +14,8 @@ import { SchedulingType } from './doctor.recurring.entity';
 import { UpdateCustomAvailabilityDto } from './dto/update-custom-availability.dto';
 import { ElasticSlot } from './elastic-slot.entity';
 import { ExpandElasticSlotDto } from './dto/expand-elastic-slot';
+const MAX_EXPAND_SLOTS = 12;
+
 @Injectable()
 export class DoctorsService {
   constructor(
