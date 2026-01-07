@@ -17,19 +17,12 @@ export class ElasticSlot {
   @Column()
   endTime: string;
 
-  // ✅ ADD THIS COLUMN
-  @Column({
-    type: 'enum',
-    enum: SchedulingType,
-    default: SchedulingType.STREAM
-  })
-  schedulingType: SchedulingType;
-
   @Column({ default: 0 })
   baseCapacity: number;
 
   @Column({ default: 0 })
   extraCapacity: number;
+ // For "Expansion" objectives
 
   @ManyToOne(() => DoctorProfile, (doctor) => doctor.elasticSlots)
   doctor: DoctorProfile;
