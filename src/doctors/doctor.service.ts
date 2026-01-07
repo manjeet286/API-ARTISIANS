@@ -12,6 +12,8 @@ import { DoctorCustomAvailability } from './doctor_custom_availability.entity';
 import { DoctorRecurringAvailability } from './doctor.recurring.entity';
 import { SchedulingType } from './doctor.recurring.entity';
 import { UpdateCustomAvailabilityDto } from './dto/update-custom-availability.dto';
+import { ElasticSlot } from './elastic-slot.entity';
+import { ExpandElasticSlotDto } from './dto/expand-elastic-slot';
 @Injectable()
 export class DoctorsService {
   constructor(
@@ -24,6 +26,8 @@ private recurringRepo: Repository<DoctorRecurringAvailability>,
 
 @InjectRepository(DoctorCustomAvailability)
 private customRepo: Repository<DoctorCustomAvailability>,
+@InjectRepository(ElasticSlot)
+    private elasticRepo: Repository<ElasticSlot>,
   ) {}
 
 
@@ -129,91 +133,79 @@ async addCustomAvailability(
 
   return this.customRepo.save(availability);
 }
-async getAvailabilityForDate(profileId: string, date: string) {
-   const profile = await this.profileRepo.findOne({
-      // ✅ FIX 1: Use 'profileId' (the variable passed to the function)
-      // ✅ FIX 2: Search by 'id' directly to match your Postman Profile UUID
-      where: { id: profileId }, 
-      relations: ['recurringAvailability', 'customAvailability'],
-    });
 
-    if (!profile) throw new NotFoundException('Doctor profile not found');
+async getAvailabilityForDate(userId: string, date: string) {
+  const profile = await this.profileRepo.findOne({
+    where: { user: { id: userId } }, // Look for profile linked to this User UUID
+    relations: ['recurringAvailability', 'customAvailability'],
+  });
 
-    let selectedAvailability: any[] = [];
-    let source = 'recurring';
+  if (!profile) {
+    throw new NotFoundException('Doctor profile not found. Please complete onboarding.');
+  }
+  let selectedAvailability: any[] = [];
+  let source = 'recurring';
 
-    // 1. IMPROVED CUSTOM CHECK: Ensure string comparison is clean
-    const custom = profile.customAvailability.find(
-      (c) => c.date.toString() === date.toString()
-    );
+  const custom = profile.customAvailability.find(
+    (c) => c.date.toString() === date.toString()
+  );
 
-    if (custom) {
-      source = 'custom';
-      selectedAvailability = [custom]; // Use ONLY the custom rule
-    } else {
-      const weekday = new Date(date).toLocaleDateString('en-US', { weekday: 'long' }).toLowerCase();
-      
-      // 2. IMPROVED RECURRING CHECK: 
-      // If you have multiple rules for Monday, this picks only the LAST one added
-      const recurringRules = profile.recurringAvailability.filter((r) => r.day === weekday);
-      if (recurringRules.length > 0) {
-        selectedAvailability = [recurringRules[recurringRules.length - 1]];
-      }
+  if (custom) {
+    source = 'custom';
+    selectedAvailability = [custom];
+  } else {
+    const weekday = new Date(date).toLocaleDateString('en-US', { weekday: 'long' }).toLowerCase();
+    const recurringRules = profile.recurringAvailability.filter((r) => r.day === weekday);
+    if (recurringRules.length > 0) {
+      selectedAvailability = [recurringRules[recurringRules.length - 1]];
     }
+  }
 
-    if (selectedAvailability.length === 0) {
-      return { date, source: 'none', totalSlots: 0, slots: [] };
-    }
+  if (selectedAvailability.length === 0) {
+    return { date, source: 'none', totalSlots: 0, slots: [] };
+  }
 
-    const slots = selectedAvailability.flatMap(avail => this.generateSlots(avail));
+  // Generate slots using the expanded times directly from the record
+  const slots = selectedAvailability.flatMap(avail => 
+    this.generateSlots(avail, avail.schedulingType, avail.slotDurationMinutes)
+  );
 
-    return {
-      date,
-      source,
-      schedulingType: selectedAvailability[0].schedulingType,
-      totalSlots: slots.length,
-      slots,
-    };
+  return {
+    date,
+    source, // If it was expanded, the times here will already be the new ones
+    schedulingType: selectedAvailability[0].schedulingType,
+    totalSlots: slots.length,
+    slots,
+  };
 }
 
- // src/doctors/doctors.service.ts
-private generateSlots(avail: any) {
+private generateSlots(data: any, type: SchedulingType, duration?: number) {
   const slots: any[] = [];
 
-  // ✅ EDGE CASE 1: STREAM (Fixed Consultation Window)
-  // No need for duration or minute parsing here.
-  if (avail.schedulingType === SchedulingType.STREAM) {
+  if (type === SchedulingType.STREAM) {
     slots.push({
-      startTime: avail.startTime,
-      endTime: avail.endTime,
-      capacity: avail.capacity, // Total window capacity
+      startTime: data.startTime,
+      endTime: data.endTime,
+      capacity: data.capacity, 
       type: 'FIXED_CONSULTATION_WINDOW'
     });
-    return slots; // Exit early to prevent unnecessary calculations
-  }
-
-  // ✅ EDGE CASE 2: WAVE (Interval-based)
-  if (avail.schedulingType === SchedulingType.WAVE) {
-    // Move these inside so they only run if it's actually a WAVE
-    const startMinutes = this.parseTimeToMinutes(avail.startTime);
-    const endMinutes = this.parseTimeToMinutes(avail.endTime);
-    const duration = avail.slotDurationMinutes;
-
-    // Safety Check: If duration is missing/zero, return empty to avoid infinite loop
-    if (!duration || duration <= 0) return [];
+  } 
+  else if (type === SchedulingType.WAVE) {
+    const startMinutes = this.parseTimeToMinutes(data.startTime);
+    const endMinutes = this.parseTimeToMinutes(data.endTime);
+    const slotDuration = duration || 15;
 
     let currentPointer = startMinutes;
-    while (currentPointer + duration <= endMinutes) {
+    while (currentPointer + slotDuration <= endMinutes) {
       slots.push({
         startTime: this.minutesToTime(currentPointer),
-        endTime: this.minutesToTime(currentPointer + duration),
-        capacity: avail.capacityPerSlot,
+        endTime: this.minutesToTime(currentPointer + slotDuration),
+        capacity: data.capacityPerSlot,
         type: 'WAVE_INTERVAL'
       });
-      currentPointer += duration;
+      currentPointer += slotDuration;
     }
   }
-
   return slots;
 }
 
@@ -299,5 +291,49 @@ async updateCustomAvailability(
   Object.assign(availability, dto);
 
   return await this.customRepo.save(availability);
+}
+// src/doctors/doctors.service.ts
+
+// src/doctors/doctors.service.ts
+
+async expandExistingSchedule(userId: string, dto: ExpandElasticSlotDto) {
+  // 1. Find the record using the ID from the JSON body (dto.availabilityId)
+  let availability: any = await this.recurringRepo.findOne({
+    where: { id: dto.availabilityId, doctorProfile: { user: { id: userId } } },
+  });
+
+  if (!availability) {
+    availability = await this.customRepo.findOne({
+      where: { id: dto.availabilityId, doctorProfile: { user: { id: userId } } },
+    });
+  }
+
+  if (!availability) throw new NotFoundException('Availability record not found or unauthorized');
+
+  // 2. Expand Logic
+  if (dto.startTime) availability.startTime = dto.startTime;
+  if (dto.endTime) availability.endTime = dto.endTime;
+
+  this.validateTimeRange(availability.startTime, availability.endTime);
+
+  // 3. Expand Capacity based on Type
+  if (dto.additionalCapacity) {
+    if (availability.schedulingType === SchedulingType.STREAM) {
+      availability.capacity = (Number(availability.capacity) || 0) + dto.additionalCapacity;
+    } else {
+      availability.capacityPerSlot = (Number(availability.capacityPerSlot) || 0) + dto.additionalCapacity;
+    }
+  }
+
+  // 4. Save and Return
+  const saved = availability instanceof DoctorRecurringAvailability 
+    ? await this.recurringRepo.save(availability) 
+    : await this.customRepo.save(availability);
+
+  return {
+    message: 'Schedule expanded successfully',
+    schedulingType: saved.schedulingType,
+    updatedSchedule: saved
+  };
 }
 }

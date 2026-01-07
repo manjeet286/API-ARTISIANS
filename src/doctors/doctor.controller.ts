@@ -7,6 +7,8 @@ import { UserRole } from 'src/users/user.entity';
 import { CreateCustomAvailabilityDto } from './dto/create-custom-availability.dto';
 import { CreateRecurringAvailabilityDto } from './dto/create-recurring-availability.dto';
 import { UpdateCustomAvailabilityDto } from './dto/update-custom-availability.dto';
+import { ExpandElasticSlotDto } from './dto/expand-elastic-slot';
+import { CreateElasticSlotDto } from './dto/create-elatic-slot.dto';
 @Controller('api/v1/doctors')
 export class DoctorsController {
   constructor(private readonly doctorsService: DoctorsService) {}
@@ -95,5 +97,19 @@ async updateCustom(
     throw new ForbiddenException('Only doctors can modify availability');
   }
   return this.doctorsService.updateCustomAvailability(req.user.userId, id, dto);
+} 
+
+  @Patch('availability/expand') // Removed /elastic/:id/expand
+@UseGuards(AuthGuard('jwt'))
+async expandSchedule(
+  @Req() req,
+  @Body() dto: ExpandElasticSlotDto
+) {
+  if (req.user.role !== UserRole.DOCTOR) {
+    throw new ForbiddenException('Only doctors can expand scheduling');
+  }
+  // Passing only 2 arguments now
+  return this.doctorsService.expandExistingSchedule(req.user.userId, dto);
 }
+   
 }
